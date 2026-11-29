@@ -13,6 +13,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.proyectoappsmobiles.data.local.AppDatabase
 import com.example.proyectoappsmobiles.data.repository.AppRepository
+import com.example.proyectoappsmobiles.ui.docente.DocenteHomeScreen
 import com.example.proyectoappsmobiles.ui.docente.DocenteScreen
 import com.example.proyectoappsmobiles.ui.docente.DocenteViewModel
 import com.example.proyectoappsmobiles.ui.estudiante.EstudianteActivityScreen
@@ -28,6 +29,7 @@ import com.example.proyectoappsmobiles.ui.utp.UtpViewModel
 object Routes {
     const val LOGIN = "login"
     const val UTP = "utp"
+    const val DOCENTE_HOME = "docente_home"
     const val DOCENTE = "docente"
     const val ESTUDIANTE_HOME = "estudiante_home/{studentId}"
     const val ESTUDIANTE_CONTENT = "estudiante_content"
@@ -73,7 +75,7 @@ fun AppNavigation() {
             LoginScreen(
                 viewModel = loginViewModel,
                 onNavigateToUtp = { navController.navigate(Routes.UTP) },
-                onNavigateToDocente = { navController.navigate(Routes.DOCENTE) },
+                onNavigateToDocente = { navController.navigate(Routes.DOCENTE_HOME) },
                 onNavigateToEstudiante = { studentId ->
                     estudianteViewModel.loadStudent(studentId)
                     navController.navigate("estudiante_home/$studentId")
@@ -85,6 +87,14 @@ fun AppNavigation() {
             UtpScreen(
                 viewModel = utpViewModel,
                 onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Routes.DOCENTE_HOME) {
+            DocenteHomeScreen(
+                viewModel = docenteViewModel,
+                onNavigateToDocente = { navController.navigate(Routes.DOCENTE) },
+                onBackToLogin = { navController.popBackStack(Routes.LOGIN, false) }
             )
         }
 

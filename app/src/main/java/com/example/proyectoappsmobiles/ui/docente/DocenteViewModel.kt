@@ -4,14 +4,31 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.proyectoappsmobiles.data.local.entity.OaEntity
 import com.example.proyectoappsmobiles.data.local.entity.PedagogicalReportEntity
+import com.example.proyectoappsmobiles.data.local.entity.SubjectEntity
 import com.example.proyectoappsmobiles.data.local.entity.TeacherConfigEntity
 import com.example.proyectoappsmobiles.data.repository.AppRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
+data class SubjectTestItem(
+    val id: String,
+    val subjectId: String,
+    val title: String,
+    val description: String,
+    val isPublished: Boolean = false
+)
+
 class DocenteViewModel(private val repository: AppRepository) : ViewModel() {
+
+    private val _subjects = MutableStateFlow<List<SubjectEntity>>(emptyList())
+    val subjects: StateFlow<List<SubjectEntity>> = _subjects.asStateFlow()
+
+    private val _selectedSubject = MutableStateFlow<SubjectEntity?>(null)
+    val selectedSubject: StateFlow<SubjectEntity?> = _selectedSubject.asStateFlow()
 
     private val _oas = MutableStateFlow<List<OaEntity>>(emptyList())
     val oas: StateFlow<List<OaEntity>> = _oas.asStateFlow()
@@ -22,10 +39,18 @@ class DocenteViewModel(private val repository: AppRepository) : ViewModel() {
     private val _reports = MutableStateFlow<List<PedagogicalReportEntity>>(emptyList())
     val reports: StateFlow<List<PedagogicalReportEntity>> = _reports.asStateFlow()
 
+    private val allTests = MutableStateFlow<List<SubjectTestItem>>(emptyList())
+
+    private val _subjectTests = MutableStateFlow<List<SubjectTestItem>>(emptyList())
+    val subjectTests: StateFlow<List<SubjectTestItem>> = _subjectTests.asStateFlow()
+
+    private var subjectDataJob: Job? = null
+
     init {
         viewModelScope.launch {
-            repository.getAllOas().collect { list ->
-                _oas.value = list
+            repository.getAllSubjects().collect { list ->
+                _subjects.value = list
+                ensureDefaultTests(list)
             }
         }
         viewModelScope.launch {
@@ -33,10 +58,96 @@ class DocenteViewModel(private val repository: AppRepository) : ViewModel() {
                 _teacherConfigs.value = list
             }
         }
-        viewModelScope.launch {
-            repository.getAllReports().collect { list ->
-                _reports.value = list
+    }
+
+    private fun ensureDefaultTests(subjectList: List<SubjectEntity>) {
+        if (subjectList.isEmpty()) return
+
+        val existing = allTests.value
+        val existingSubjectIds = existing.map { it.subjectId }.toSet()
+        val created = mutableListOf<SubjectTestItem>()
+
+        for (subject in subjectList) {
+            if (subject.id !in existingSubjectIds) {
+                created.add(
+                    SubjectTestItem(
+                        id = "${subject.id}_test_1",
+                        subjectId = subject.id,
+                        title = "Prueba 1 • Evaluación Inicial",
+                        description = "Revisa los contenidos base de ${subject.title}.",
+                        isPublished = false
+                    )
+                )
+                created.add(
+                    SubjectTestItem(
+                        id = "${subject.id}_test_2",
+                        subjectId = subject.id,
+                        title = "Prueba 2 • Evaluación Intermedia",
+                        description = "Aplicación práctica de objetivos de ${subject.title}.",
+                        isPublished = false
+                    )
+                )
+                created.add(
+                    SubjectTestItem(
+                        id = "${subject.id}_test_3",
+                        subjectId = subject.id,
+                        title = "Prueba 3 • Evaluación Final",
+                        description = "Evaluación integradora de unidad para ${subject.title}.",
+                        isPublished = false
+                    )
+                )
             }
+        }
+
+        if (created.isNotEmpty()) {
+            allTests.value = existing + created
+        }
+
+        val currentSubjectId = _selectedSubject.value?.id
+        if (currentSubjectId != null) {
+            _subjectTests.value = allTests.value.filter { it.subjectId == currentSubjectId }
+        }
+    }
+
+    fun selectSubject(subject: SubjectEntity) {
+        _selectedSubject.value = subject
+        _subjectTests.value = allTests.value.filter { it.subjectId == subject.id }
+
+        subjectDataJob?.cancel()
+        subjectDataJob = viewModelScope.launch {
+            combine(
+                repository.getUnitsForSubject(subject.id),
+                repository.getAllOas()
+            ) { units, allOas ->
+                val unitIds = units.map { it.id }.toSet()
+                allOas.filter { it.unitId in unitIds }
+            }.collect { filteredOas ->
+                _oas.value = filteredOas
+                val oaCodes = filteredOas.map { it.code }.toSet()
+
+                repository.getAllReports().collect { allReports ->
+                    _reports.value = allReports.filter { report ->
+                        report.subjectTitle.equals(subject.title, ignoreCase = true) ||
+                                report.oaCode in oaCodes
+                    }
+                }
+            }
+        }
+    }
+
+    fun toggleTestPublished(testId: String, publish: Boolean) {
+        val updatedAll = allTests.value.map { item ->
+            if (item.id == testId) {
+                item.copy(isPublished = publish)
+            } else {
+                item
+            }
+        }
+        allTests.value = updatedAll
+
+        val currentSubjectId = _selectedSubject.value?.id
+        if (currentSubjectId != null) {
+            _subjectTests.value = updatedAll.filter { it.subjectId == currentSubjectId }
         }
     }
 
