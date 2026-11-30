@@ -6,6 +6,7 @@ import com.example.proyectoappsmobiles.data.local.entity.OaEntity
 import com.example.proyectoappsmobiles.data.local.entity.PedagogicalReportEntity
 import com.example.proyectoappsmobiles.data.local.entity.SubjectEntity
 import com.example.proyectoappsmobiles.data.local.entity.TeacherConfigEntity
+import com.example.proyectoappsmobiles.data.remote.NetworkModule
 import com.example.proyectoappsmobiles.data.repository.AppRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,13 +50,53 @@ class DocenteViewModel(private val repository: AppRepository) : ViewModel() {
     init {
         viewModelScope.launch {
             repository.getAllSubjects().collect { list ->
-                _subjects.value = list
-                ensureDefaultTests(list)
+                if (list.isNotEmpty()) {
+                    _subjects.value = list
+                    ensureDefaultTests(list)
+                }
             }
         }
         viewModelScope.launch {
             repository.getAllTeacherConfigs().collect { list ->
-                _teacherConfigs.value = list
+                if (list.isNotEmpty()) {
+                    _teacherConfigs.value = list
+                }
+            }
+        }
+        refreshFromBackend()
+    }
+
+    fun refreshFromBackend() {
+        viewModelScope.launch {
+            try {
+                val remoteSubjects = NetworkModule.apiService.getSubjects()
+                if (remoteSubjects.isNotEmpty()) {
+                    _subjects.value = remoteSubjects
+                    ensureDefaultTests(remoteSubjects)
+
+                    val remoteTests = remoteSubjects.flatMap { subject ->
+                        try {
+                            NetworkModule.apiService.getTestsBySubject(subject.id)
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                    }
+                    if (remoteTests.isNotEmpty()) {
+                        allTests.value = remoteTests
+                        val currentSubjectId = _selectedSubject.value?.id
+                        if (currentSubjectId != null) {
+                            _subjectTests.value =
+                                remoteTests.filter { it.subjectId == currentSubjectId }
+                        }
+                    }
+                }
+
+                val remoteConfigs = NetworkModule.apiService.getTeacherConfigs()
+                if (remoteConfigs.isNotEmpty()) {
+                    _teacherConfigs.value = remoteConfigs
+                }
+            } catch (_: Exception) {
+                // Si el backend no está disponible, se conservan los datos locales
             }
         }
     }
@@ -115,6 +156,17 @@ class DocenteViewModel(private val repository: AppRepository) : ViewModel() {
 
         subjectDataJob?.cancel()
         subjectDataJob = viewModelScope.launch {
+            try {
+                val remoteTests = NetworkModule.apiService.getTestsBySubject(subject.id)
+                if (remoteTests.isNotEmpty()) {
+                    val others = allTests.value.filter { it.subjectId != subject.id }
+                    allTests.value = others + remoteTests
+                    _subjectTests.value = remoteTests
+                }
+            } catch (_: Exception) {
+                // Mantiene las pruebas ya cargadas en memoria si falla la red
+            }
+
             combine(
                 repository.getUnitsForSubject(subject.id),
                 repository.getAllOas()
@@ -149,13 +201,29 @@ class DocenteViewModel(private val repository: AppRepository) : ViewModel() {
         if (currentSubjectId != null) {
             _subjectTests.value = updatedAll.filter { it.subjectId == currentSubjectId }
         }
+
+        viewModelScope.launch {
+            try {
+                NetworkModule.apiService.toggleTestPublish(
+                    testId = testId,
+                    body = mapOf("isPublished" to publish)
+                )
+            } catch (_: Exception) {
+                // Mantiene el estado actualizado en la UI si no hay red
+            }
+        }
     }
 
     fun updateMaxAttempts(oaId: String, newAttempts: Int) {
         viewModelScope.launch {
             val current = _teacherConfigs.value.find { it.oaId == oaId }
                 ?: TeacherConfigEntity(oaId = oaId, maxAttemptsAllowed = newAttempts)
-            repository.updateTeacherConfig(current.copy(maxAttemptsAllowed = newAttempts))
+            val updated = current.copy(maxAttemptsAllowed = newAttempts)
+            repository.updateTeacherConfig(updated)
+            try {
+                NetworkModule.apiService.updateTeacherConfig(oaId, updated)
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -163,13 +231,25 @@ class DocenteViewModel(private val repository: AppRepository) : ViewModel() {
         viewModelScope.launch {
             val current = _teacherConfigs.value.find { it.oaId == oaId }
                 ?: TeacherConfigEntity(oaId = oaId, isAssignedToStudents = !currentAssigned)
-            repository.updateTeacherConfig(current.copy(isAssignedToStudents = !currentAssigned))
+            val updated = current.copy(isAssignedToStudents = !currentAssigned)
+            repository.updateTeacherConfig(updated)
+            try {
+                NetworkModule.apiService.updateTeacherConfig(oaId, updated)
+            } catch (_: Exception) {
+            }
         }
     }
 
     fun validatePedagogicalReport(reportId: String, teacherName: String) {
         viewModelScope.launch {
             repository.validateReport(reportId, teacherName)
+            try {
+                NetworkModule.apiService.validateReport(
+                    reportId = reportId,
+                    body = mapOf("teacherName" to teacherName)
+                )
+            } catch (_: Exception) {
+            }
         }
     }
 }
