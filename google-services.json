@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1062586939225",
+    "project_id": "proyecto-app-mpaz",
+    "storage_bucket": "proyecto-app-mpaz.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1062586939225:android:98b1248e1287a977237e48",
+        "android_client_info": {
+          "package_name": "com.example.proyectoappsmobiles"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBB6hlKdYRZRZO0DF0TgWV7H3rZcVJxOXM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

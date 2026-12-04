@@ -1,6 +1,7 @@
 package com.example.proyectoappsmobiles.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
@@ -60,6 +61,12 @@ fun AppNavigation() {
         AppRepository(db)
     }
 
+    LaunchedEffect(repository) {
+        if (repository.getCurrentFirebaseUserId() != null) {
+            repository.syncFromFirebase()
+        }
+    }
+
     val factory = remember { ViewModelFactory(repository) }
 
     val loginViewModel: LoginViewModel = viewModel(factory = factory)
@@ -86,7 +93,10 @@ fun AppNavigation() {
         composable(Routes.UTP) {
             UtpScreen(
                 viewModel = utpViewModel,
-                onBack = { navController.popBackStack() }
+                onBack = {
+                    loginViewModel.signOut()
+                    navController.popBackStack()
+                }
             )
         }
 
@@ -94,7 +104,10 @@ fun AppNavigation() {
             DocenteHomeScreen(
                 viewModel = docenteViewModel,
                 onNavigateToDocente = { navController.navigate(Routes.DOCENTE) },
-                onBackToLogin = { navController.popBackStack(Routes.LOGIN, false) }
+                onBackToLogin = {
+                    loginViewModel.signOut()
+                    navController.popBackStack(Routes.LOGIN, false)
+                }
             )
         }
 
@@ -115,7 +128,10 @@ fun AppNavigation() {
             EstudianteHomeScreen(
                 viewModel = estudianteViewModel,
                 onNavigateToContent = { navController.navigate(Routes.ESTUDIANTE_CONTENT) },
-                onBackToLogin = { navController.popBackStack(Routes.LOGIN, false) }
+                onBackToLogin = {
+                    loginViewModel.signOut()
+                    navController.popBackStack(Routes.LOGIN, false)
+                }
             )
         }
 

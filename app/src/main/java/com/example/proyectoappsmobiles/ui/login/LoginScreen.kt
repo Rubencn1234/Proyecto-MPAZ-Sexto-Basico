@@ -11,22 +11,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,14 +49,18 @@ fun LoginScreen(
     onNavigateToDocente: () -> Unit,
     onNavigateToEstudiante: (String) -> Unit
 ) {
+    val nameInput by viewModel.nameInput.collectAsState()
     val emailInput by viewModel.emailInput.collectAsState()
     val passwordInput by viewModel.passwordInput.collectAsState()
+    val isRegisterMode by viewModel.isRegisterMode.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -97,12 +105,27 @@ fun LoginScreen(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = "Iniciar Sesión con Credenciales",
+                    text = if (isRegisterMode) "Crear Cuenta en Firebase" else "Iniciar Sesión con Credenciales",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                if (isRegisterMode) {
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { viewModel.onNameChange(it) },
+                        label = { Text("Nombre Completo") },
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        singleLine = true,
+                        enabled = !isLoading
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
 
                 // Email Input
                 OutlinedTextField(
@@ -113,7 +136,8 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    singleLine = true
+                    singleLine = true,
+                    enabled = !isLoading
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -128,7 +152,8 @@ fun LoginScreen(
                     shape = RoundedCornerShape(12.dp),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    singleLine = true
+                    singleLine = true,
+                    enabled = !isLoading
                 )
 
                 if (errorMessage != null) {
@@ -141,48 +166,53 @@ fun LoginScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                if (!isRegisterMode) {
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
-                    text = "Accesos Rápidos Demo:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Quick preset email chips
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FilterChip(
-                        selected = emailInput == "estudiante@estudio",
-                        onClick = { viewModel.selectPresetEmail("estudiante@estudio") },
-                        label = { Text("estudiante@estudio", style = MaterialTheme.typography.bodyMedium) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FilterChip(
-                        selected = emailInput == "profesor@profe",
-                        onClick = { viewModel.selectPresetEmail("profesor@profe") },
-                        label = { Text("profesor@profe", style = MaterialTheme.typography.bodyMedium) },
-                        modifier = Modifier.weight(1f)
+                    Text(
+                        text = "Accesos Rápidos Demo:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
                     )
 
-                    FilterChip(
-                        selected = emailInput == "jefatura@utp",
-                        onClick = { viewModel.selectPresetEmail("jefatura@utp") },
-                        label = { Text("jefatura@utp", style = MaterialTheme.typography.bodyMedium) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Quick preset email chips
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = emailInput == "estudiante@mpaz.cl",
+                            onClick = { viewModel.selectPresetEmail("estudiante@mpaz.cl") },
+                            label = { Text("estudiante@mpaz.cl", style = MaterialTheme.typography.bodyMedium) },
+                            modifier = Modifier.weight(1f),
+                            enabled = !isLoading
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = emailInput == "profesor@mpaz.cl",
+                            onClick = { viewModel.selectPresetEmail("profesor@mpaz.cl") },
+                            label = { Text("profesor@mpaz.cl", style = MaterialTheme.typography.bodyMedium) },
+                            modifier = Modifier.weight(1f),
+                            enabled = !isLoading
+                        )
+
+                        FilterChip(
+                            selected = emailInput == "jefatura@mpaz.cl",
+                            onClick = { viewModel.selectPresetEmail("jefatura@mpaz.cl") },
+                            label = { Text("jefatura@mpaz.cl", style = MaterialTheme.typography.bodyMedium) },
+                            modifier = Modifier.weight(1f),
+                            enabled = !isLoading
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -199,11 +229,35 @@ fun LoginScreen(
                         .fillMaxWidth()
                         .height(52.dp),
                     shape = RoundedCornerShape(14.dp),
-                    enabled = emailInput.isNotBlank()
+                    enabled = emailInput.isNotBlank() && passwordInput.length >= 6 && !isLoading
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            text = if (isRegisterMode) "CREAR CUENTA" else "INGRESAR AL SISTEMA",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                TextButton(
+                    onClick = { viewModel.toggleAuthMode() },
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    enabled = !isLoading
                 ) {
                     Text(
-                        text = "INGRESAR AL SISTEMA",
-                        style = MaterialTheme.typography.labelLarge
+                        text = if (isRegisterMode) {
+                            "¿Ya tienes cuenta? Inicia sesión"
+                        } else {
+                            "¿No tienes cuenta? Regístrate como estudiante"
+                        }
                     )
                 }
             }
