@@ -20,7 +20,9 @@ data class SubjectTestItem(
     val subjectId: String,
     val title: String,
     val description: String,
-    val isPublished: Boolean = false
+    val isPublished: Boolean = false,
+    val attachedFileName: String? = null,
+    val attachedFilePath: String? = null
 )
 
 class DocenteViewModel(private val repository: AppRepository) : ViewModel() {
@@ -65,6 +67,7 @@ class DocenteViewModel(private val repository: AppRepository) : ViewModel() {
         }
         refreshFromBackend()
     }
+
 
     fun refreshFromBackend() {
         viewModelScope.launch {
@@ -250,6 +253,44 @@ class DocenteViewModel(private val repository: AppRepository) : ViewModel() {
                 )
             } catch (_: Exception) {
             }
+        }
+    }
+
+    fun attachFileToTest(testId: String, fileName: String, localPath: String) {
+        val updatedAll = allTests.value.map { item ->
+            if (item.id == testId) {
+                item.copy(
+                    attachedFileName = fileName,
+                    attachedFilePath = localPath
+                )
+            } else {
+                item
+            }
+        }
+        allTests.value = updatedAll
+
+        val currentSubjectId = _selectedSubject.value?.id
+        if (currentSubjectId != null) {
+            _subjectTests.value = updatedAll.filter { it.subjectId == currentSubjectId }
+        }
+    }
+
+    fun removeFileFromTest(testId: String) {
+        val updatedAll = allTests.value.map { item ->
+            if (item.id == testId) {
+                item.copy(
+                    attachedFileName = null,
+                    attachedFilePath = null
+                )
+            } else {
+                item
+            }
+        }
+        allTests.value = updatedAll
+
+        val currentSubjectId = _selectedSubject.value?.id
+        if (currentSubjectId != null) {
+            _subjectTests.value = updatedAll.filter { it.subjectId == currentSubjectId }
         }
     }
 }

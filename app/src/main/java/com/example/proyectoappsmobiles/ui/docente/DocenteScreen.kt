@@ -1,6 +1,9 @@
 package com.example.proyectoappsmobiles.ui.docente
 
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +21,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AssignmentTurnedIn
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -37,12 +42,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,11 +57,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.proyectoappsmobiles.data.local.entity.OaEntity
 import com.example.proyectoappsmobiles.data.local.entity.PedagogicalReportEntity
 import com.example.proyectoappsmobiles.data.local.entity.TeacherConfigEntity
 import com.example.proyectoappsmobiles.data.model.ReportStatus
+import com.example.proyectoappsmobiles.util.copyTestFileToInternalStorage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,8 +78,38 @@ fun DocenteScreen(
     val reports by viewModel.reports.collectAsState()
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var pendingUploadTestId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val subjectTitle = selectedSubject?.title ?: "Asignatura"
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val targetTestId = pendingUploadTestId
+        pendingUploadTestId = null
+
+        if (uri != null && targetTestId != null) {
+            val picked = copyTestFileToInternalStorage(context, uri)
+            if (picked != null) {
+                viewModel.attachFileToTest(
+                    testId = targetTestId,
+                    fileName = picked.fileName,
+                    localPath = picked.localPath
+                )
+                Toast.makeText(
+                    context,
+                    "Archivo adjuntado: ${picked.fileName}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    "No se pudo leer el archivo seleccionado",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -148,6 +187,21 @@ fun DocenteScreen(
                             Toast.LENGTH_SHORT
                         ).show()
                     },
+                    onPickFileForTest = { testId ->
+                        pendingUploadTestId = testId
+                        filePickerLauncher.launch(
+                            arrayOf(
+                                "application/pdf",
+                                "application/msword",
+                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                "image/*"
+                            )
+                        )
+                    },
+                    onRemoveFileFromTest = { testId ->
+                        viewModel.removeFileFromTest(testId)
+                        Toast.makeText(context, "Archivo quitado de la prueba", Toast.LENGTH_SHORT).show()
+                    },
                     onUpdateAttempts = { oaId, attempts -> viewModel.updateMaxAttempts(oaId, attempts) },
                     onToggleAssign = { oaId, assigned -> viewModel.toggleAssignment(oaId, assigned) }
                 )
@@ -174,6 +228,8 @@ private fun OaAssignmentTab(
     oas: List<OaEntity>,
     teacherConfigs: List<TeacherConfigEntity>,
     onTogglePublishTest: (String, Boolean) -> Unit,
+    onPickFileForTest: (String) -> Unit,
+    onRemoveFileFromTest: (String) -> Unit,
     onUpdateAttempts: (String, Int) -> Unit,
     onToggleAssign: (String, Boolean) -> Unit
 ) {
@@ -194,7 +250,7 @@ private fun OaAssignmentTab(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Publica las pruebas disponibles de la asignatura, asigna OA y define el límite de intentos.",
+                        text = "Publica las pruebas disponibles de la asignatura, adjunta archivos, asigna OA y define el límite de intentos.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -214,7 +270,9 @@ private fun OaAssignmentTab(
         items(tests, key = { it.id }) { testItem ->
             SubjectTestPublishCard(
                 testItem = testItem,
-                onTogglePublish = { publish -> onTogglePublishTest(testItem.id, publish) }
+                onTogglePublish = { publish -> onTogglePublishTest(testItem.id, publish) },
+                onPickFile = { onPickFileForTest(testItem.id) },
+                onRemoveFile = { onRemoveFileFromTest(testItem.id) }
             )
         }
 
@@ -245,7 +303,9 @@ private fun OaAssignmentTab(
 @Composable
 private fun SubjectTestPublishCard(
     testItem: SubjectTestItem,
-    onTogglePublish: (Boolean) -> Unit
+    onTogglePublish: (Boolean) -> Unit,
+    onPickFile: () -> Unit,
+    onRemoveFile: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -296,7 +356,7 @@ private fun SubjectTestPublishCard(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (testItem.isPublished) "Publicar" else "Borrador",
+                        text = if (testItem.isPublished) "Visible" else "Oculto",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -325,6 +385,69 @@ private fun SubjectTestPublishCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (testItem.attachedFileName != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Description,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = testItem.attachedFileName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(onClick = onRemoveFile) {
+                            Text(
+                                text = "Quitar",
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            OutlinedButton(
+                onClick = onPickFile,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.UploadFile,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (testItem.attachedFileName != null) "Cambiar archivo" else "Subir archivo",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
