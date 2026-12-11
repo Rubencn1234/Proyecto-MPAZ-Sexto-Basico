@@ -485,10 +485,8 @@ private fun OaAssignmentTab(
         }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     text = "Evaluaciones de la Asignatura (${tests.size})",
@@ -496,6 +494,7 @@ private fun OaAssignmentTab(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                Spacer(modifier = Modifier.height(6.dp))
                 TextButton(onClick = onOpenCreateEvaluation) {
                     Icon(
                         imageVector = Icons.Default.Add,
@@ -864,20 +863,6 @@ private fun OaConfigCard(
                             }
                         )
                     }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (config.isAssignedToStudents) "Asignado" else "Oculto",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Switch(
-                        checked = config.isAssignedToStudents,
-                        onCheckedChange = onToggleAssign
-                    )
                 }
             }
 

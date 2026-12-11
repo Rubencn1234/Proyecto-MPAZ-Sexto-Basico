@@ -220,7 +220,7 @@ fun UtpScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Supervisa la concordancia pedagógica entre las explicaciones, los Objetivos de Aprendizaje (OA) y autoriza la publicación de recursos para los docentes y estudiantes.",
+                                text = "Supervisa la concordancia pedagógica entre las explicaciones, los Objetivos de Aprendizaje (OA) y gestiona si los recursos quedan ocultos o publicados para docentes y estudiantes.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -816,7 +816,7 @@ private fun ContentUtpCard(
                             tint = Color.White
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Autorizar", color = Color.White)
+                        Text("Ocultar", color = Color.White)
                     }
                 }
 
@@ -845,7 +845,7 @@ private fun StatusChip(status: ContentStatus) {
     val (color, text) = when (status) {
         ContentStatus.BORRADOR -> StatusBorrador to status.displayName
         ContentStatus.EN_REVISION -> StatusRevision to status.displayName
-        ContentStatus.AUTORIZADO -> StatusAutorizado to status.displayName
+        ContentStatus.AUTORIZADO -> StatusAutorizado to "Oculto"
         ContentStatus.PUBLICADO -> StatusPublicado to status.displayName
     }
 
