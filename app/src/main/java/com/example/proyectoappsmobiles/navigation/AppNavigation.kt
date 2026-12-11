@@ -14,6 +14,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.proyectoappsmobiles.data.local.AppDatabase
 import com.example.proyectoappsmobiles.data.repository.AppRepository
+import com.example.proyectoappsmobiles.ui.admin.AdminScreen
+import com.example.proyectoappsmobiles.ui.admin.AdminViewModel
 import com.example.proyectoappsmobiles.ui.docente.DocenteHomeScreen
 import com.example.proyectoappsmobiles.ui.docente.DocenteScreen
 import com.example.proyectoappsmobiles.ui.docente.DocenteViewModel
@@ -30,6 +32,7 @@ import com.example.proyectoappsmobiles.ui.utp.UtpViewModel
 object Routes {
     const val LOGIN = "login"
     const val UTP = "utp"
+    const val ADMIN = "admin"
     const val DOCENTE_HOME = "docente_home"
     const val DOCENTE = "docente"
     const val ESTUDIANTE_HOME = "estudiante_home/{studentId}"
@@ -44,6 +47,7 @@ class ViewModelFactory(private val repository: AppRepository) : ViewModelProvide
         return when {
             modelClass.isAssignableFrom(LoginViewModel::class.java) -> LoginViewModel(repository) as T
             modelClass.isAssignableFrom(UtpViewModel::class.java) -> UtpViewModel(repository) as T
+            modelClass.isAssignableFrom(AdminViewModel::class.java) -> AdminViewModel(repository) as T
             modelClass.isAssignableFrom(DocenteViewModel::class.java) -> DocenteViewModel(repository) as T
             modelClass.isAssignableFrom(EstudianteViewModel::class.java) -> EstudianteViewModel(repository) as T
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
@@ -71,6 +75,7 @@ fun AppNavigation() {
 
     val loginViewModel: LoginViewModel = viewModel(factory = factory)
     val utpViewModel: UtpViewModel = viewModel(factory = factory)
+    val adminViewModel: AdminViewModel = viewModel(factory = factory)
     val docenteViewModel: DocenteViewModel = viewModel(factory = factory)
     val estudianteViewModel: EstudianteViewModel = viewModel(factory = factory)
 
@@ -86,7 +91,8 @@ fun AppNavigation() {
                 onNavigateToEstudiante = { studentId ->
                     estudianteViewModel.loadStudent(studentId)
                     navController.navigate("estudiante_home/$studentId")
-                }
+                },
+                onNavigateToAdmin = { navController.navigate(Routes.ADMIN) }
             )
         }
 
@@ -96,6 +102,16 @@ fun AppNavigation() {
                 onBack = {
                     loginViewModel.signOut()
                     navController.popBackStack()
+                }
+            )
+        }
+
+        composable(Routes.ADMIN) {
+            AdminScreen(
+                viewModel = adminViewModel,
+                onBackToLogin = {
+                    loginViewModel.signOut()
+                    navController.popBackStack(Routes.LOGIN, false)
                 }
             )
         }

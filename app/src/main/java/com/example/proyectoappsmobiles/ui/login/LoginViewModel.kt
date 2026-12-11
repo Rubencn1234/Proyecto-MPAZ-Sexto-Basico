@@ -79,7 +79,8 @@ class LoginViewModel(private val repository: AppRepository) : ViewModel() {
     fun login(
         onUtp: () -> Unit,
         onDocente: () -> Unit,
-        onEstudiante: (String) -> Unit
+        onEstudiante: (String) -> Unit,
+        onAdmin: () -> Unit
     ) {
         val currentEmail = _emailInput.value.trim().lowercase()
         val currentPassword = _passwordInput.value
@@ -90,6 +91,10 @@ class LoginViewModel(private val repository: AppRepository) : ViewModel() {
         }
         if (currentPassword.length < 6) {
             _errorMessage.value = "La contraseña debe tener al menos 6 caracteres."
+            return
+        }
+        if (_isRegisterMode.value && currentEmail == "admin@admin.cl") {
+            _errorMessage.value = "El correo admin@admin.cl está reservado para administración."
             return
         }
         if (_isRegisterMode.value && _nameInput.value.isBlank()) {
@@ -121,6 +126,7 @@ class LoginViewModel(private val repository: AppRepository) : ViewModel() {
                     UserRole.UTP -> onUtp()
                     UserRole.DOCENTE -> onDocente()
                     UserRole.ESTUDIANTE -> onEstudiante(user.id)
+                    UserRole.ADMIN -> onAdmin()
                 }
             }.onFailure { throwable ->
                 _errorMessage.value = mapAuthError(throwable)

@@ -47,7 +47,8 @@ fun LoginScreen(
     viewModel: LoginViewModel,
     onNavigateToUtp: () -> Unit,
     onNavigateToDocente: () -> Unit,
-    onNavigateToEstudiante: (String) -> Unit
+    onNavigateToEstudiante: (String) -> Unit,
+    onNavigateToAdmin: () -> Unit
 ) {
     val nameInput by viewModel.nameInput.collectAsState()
     val emailInput by viewModel.emailInput.collectAsState()
@@ -222,7 +223,8 @@ fun LoginScreen(
                         viewModel.login(
                             onUtp = onNavigateToUtp,
                             onDocente = onNavigateToDocente,
-                            onEstudiante = onNavigateToEstudiante
+                            onEstudiante = onNavigateToEstudiante,
+                            onAdmin = onNavigateToAdmin
                         )
                     },
                     modifier = Modifier

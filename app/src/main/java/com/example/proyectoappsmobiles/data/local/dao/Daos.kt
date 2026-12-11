@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Update
 import com.example.proyectoappsmobiles.data.local.entity.ActivityQuestionEntity
 import com.example.proyectoappsmobiles.data.local.entity.ContentEntity
 import com.example.proyectoappsmobiles.data.local.entity.OaEntity
@@ -12,6 +11,7 @@ import com.example.proyectoappsmobiles.data.local.entity.PedagogicalReportEntity
 import com.example.proyectoappsmobiles.data.local.entity.QuestionAttemptEntity
 import com.example.proyectoappsmobiles.data.local.entity.StudentProgressEntity
 import com.example.proyectoappsmobiles.data.local.entity.SubjectEntity
+import com.example.proyectoappsmobiles.data.local.entity.SubjectTestEntity
 import com.example.proyectoappsmobiles.data.local.entity.TeacherConfigEntity
 import com.example.proyectoappsmobiles.data.local.entity.UnitEntity
 import com.example.proyectoappsmobiles.data.local.entity.UserEntity
@@ -29,6 +29,9 @@ interface UserDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertUsers(users: List<UserEntity>)
+
+    @Query("DELETE FROM users WHERE id = :userId")
+    suspend fun deleteUserById(userId: String)
 }
 
 @Dao
@@ -39,6 +42,9 @@ interface CurriculumDao {
     @Query("SELECT * FROM units WHERE subjectId = :subjectId")
     fun getUnitsForSubject(subjectId: String): Flow<List<UnitEntity>>
 
+    @Query("SELECT * FROM units")
+    fun getAllUnits(): Flow<List<UnitEntity>>
+
     @Query("SELECT * FROM oas WHERE unitId = :unitId")
     fun getOasForUnit(unitId: String): Flow<List<OaEntity>>
 
@@ -47,6 +53,9 @@ interface CurriculumDao {
 
     @Query("SELECT * FROM oas")
     fun getAllOas(): Flow<List<OaEntity>>
+
+    @Query("UPDATE oas SET isEnabled = :isEnabled WHERE id = :oaId")
+    suspend fun updateOaEnabled(oaId: String, isEnabled: Boolean)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSubjects(subjects: List<SubjectEntity>)
@@ -84,6 +93,12 @@ interface ActivityDao {
     @Query("SELECT * FROM activity_questions WHERE oaId = :oaId AND isFinalTest = 1")
     fun getFinalTestQuestionsForOa(oaId: String): Flow<List<ActivityQuestionEntity>>
 
+    @Query("SELECT * FROM activity_questions WHERE oaId = :oaId")
+    fun getAllQuestionsForOa(oaId: String): Flow<List<ActivityQuestionEntity>>
+
+    @Query("SELECT * FROM activity_questions")
+    fun getAllQuestions(): Flow<List<ActivityQuestionEntity>>
+
     @Query("SELECT * FROM teacher_configs WHERE oaId = :oaId")
     fun getTeacherConfigForOa(oaId: String): Flow<TeacherConfigEntity?>
 
@@ -97,10 +112,31 @@ interface ActivityDao {
     suspend fun insertOrUpdateTeacherConfig(config: TeacherConfigEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertQuestion(question: ActivityQuestionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertQuestions(questions: List<ActivityQuestionEntity>)
+
+    @Query("DELETE FROM activity_questions WHERE id = :questionId")
+    suspend fun deleteQuestionById(questionId: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTeacherConfigs(configs: List<TeacherConfigEntity>)
+
+    @Query("SELECT * FROM subject_tests WHERE subjectId = :subjectId ORDER BY createdAt ASC")
+    fun getTestsForSubject(subjectId: String): Flow<List<SubjectTestEntity>>
+
+    @Query("SELECT * FROM subject_tests ORDER BY createdAt ASC")
+    fun getAllTests(): Flow<List<SubjectTestEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTest(test: SubjectTestEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTests(tests: List<SubjectTestEntity>)
+
+    @Query("DELETE FROM subject_tests WHERE id = :testId")
+    suspend fun deleteTestById(testId: String)
 }
 
 @Dao
@@ -140,4 +176,10 @@ interface ReportDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReport(report: PedagogicalReportEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReports(reports: List<PedagogicalReportEntity>)
+
+    @Query("DELETE FROM pedagogical_reports WHERE id = :reportId")
+    suspend fun deleteReportById(reportId: String)
 }

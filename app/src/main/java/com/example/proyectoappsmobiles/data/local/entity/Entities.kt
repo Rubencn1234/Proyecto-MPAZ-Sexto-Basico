@@ -6,6 +6,7 @@ import com.example.proyectoappsmobiles.data.model.ContentOrigin
 import com.example.proyectoappsmobiles.data.model.ContentStatus
 import com.example.proyectoappsmobiles.data.model.ReportStatus
 import com.example.proyectoappsmobiles.data.model.SubjectType
+import com.example.proyectoappsmobiles.data.model.TestApprovalStatus
 import com.example.proyectoappsmobiles.data.model.UserRole
 
 @Entity(tableName = "users")
@@ -40,7 +41,8 @@ data class OaEntity(
     val unitId: String,
     val code: String, // ej. "OA 08"
     val axis: String, // ej. "Números y Operaciones"
-    val description: String
+    val description: String,
+    val isEnabled: Boolean = true
 )
 
 @Entity(tableName = "contents")
@@ -120,4 +122,18 @@ data class PedagogicalReportEntity(
     val dateFormatted: String,
     val teacherResponsible: String,
     val status: ReportStatus = ReportStatus.PENDIENTE_VALIDACION
+)
+
+@Entity(tableName = "subject_tests")
+data class SubjectTestEntity(
+    @PrimaryKey val id: String,
+    val subjectId: String,
+    val oaId: String = "",
+    val title: String,
+    val description: String,
+    val isPublished: Boolean = false,
+    val approvalStatus: TestApprovalStatus = TestApprovalStatus.PENDIENTE,
+    val attachedFileName: String? = null,
+    val attachedFilePath: String? = null,
+    val createdAt: Long = System.currentTimeMillis()
 )

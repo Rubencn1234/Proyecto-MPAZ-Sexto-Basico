@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -51,6 +52,14 @@ fun DocenteHomeScreen(
     onBackToLogin: () -> Unit
 ) {
     val subjects by viewModel.subjects.collectAsState()
+    val currentTeacher by viewModel.currentTeacher.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.loadCurrentTeacher()
+    }
+
+    val teacherName = currentTeacher?.name ?: "Prof. Roberto Gómez"
+    val teacherCourse = currentTeacher?.courseName ?: "6.º Básico A"
 
     Scaffold(
         topBar = {
@@ -58,12 +67,12 @@ fun DocenteHomeScreen(
                 title = {
                     Column {
                         Text(
-                            text = "¡Hola, Prof. Roberto Gómez!",
+                            text = "¡Hola, $teacherName!",
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Módulo Docente • 6.º Básico A",
+                            text = "Módulo Docente • $teacherCourse",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

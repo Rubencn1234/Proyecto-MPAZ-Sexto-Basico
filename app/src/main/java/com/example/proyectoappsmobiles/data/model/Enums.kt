@@ -3,7 +3,8 @@ package com.example.proyectoappsmobiles.data.model
 enum class UserRole(val displayName: String) {
     UTP("Jefatura UTP"),
     DOCENTE("Docente"),
-    ESTUDIANTE("Estudiante (6.° Básico)")
+    ESTUDIANTE("Estudiante (6.° Básico)"),
+    ADMIN("Administrador")
 }
 
 enum class ContentStatus(val displayName: String) {
@@ -30,4 +31,10 @@ enum class SubjectType(val title: String, val code: String) {
     MATEMATICA("Matemática", "MAT"),
     CIENCIAS_NATURALES("Ciencias Naturales", "CNAT"),
     HISTORIA("Historia, Geografía y Cs. Sociales", "HIST")
+}
+
+enum class TestApprovalStatus(val displayName: String) {
+    PENDIENTE("Pendiente UTP"),
+    APROBADA("Aprobada UTP"),
+    RECHAZADA("Rechazada UTP")
 }

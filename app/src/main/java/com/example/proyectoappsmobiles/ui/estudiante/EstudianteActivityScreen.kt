@@ -37,13 +37,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.proyectoappsmobiles.data.local.entity.ActivityQuestionEntity
+import com.example.proyectoappsmobiles.data.local.entity.PedagogicalReportEntity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,10 +55,14 @@ fun EstudianteActivityScreen(
     onBack: () -> Unit
 ) {
     val selectedSubject by viewModel.selectedSubject.collectAsState()
+    val selectedOa by viewModel.selectedOa.collectAsState()
+    val teacherConfig by viewModel.teacherConfig.collectAsState()
     val practiceQuestions by viewModel.practiceQuestions.collectAsState()
     val userAnswers = remember { mutableStateMapOf<String, Int>() }
     val isSubmittedMap = remember { mutableStateMapOf<String, Boolean>() }
+    var generatedReport by remember { mutableStateOf<PedagogicalReportEntity?>(null) }
     val context = LocalContext.current
+    val isOaBlocked = selectedOa?.isEnabled == false || teacherConfig?.isAssignedToStudents == false
 
     Scaffold(
         topBar = {
@@ -68,7 +75,7 @@ fun EstudianteActivityScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = selectedSubject?.title ?: "",
+                            text = selectedOa?.let { "${selectedSubject?.title ?: ""} • ${it.code}" } ?: (selectedSubject?.title ?: ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -111,7 +118,7 @@ fun EstudianteActivityScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Responde las alternativas. Obtendrás confirmación inmediata y guardarás tu progreso formativo.",
+                            text = "Responde todas las alternativas para completar el OA. Al terminar, se generará un informe pedagógico para tu docente.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -119,13 +126,60 @@ fun EstudianteActivityScreen(
                 }
             }
 
-            if (practiceQuestions.isEmpty()) {
+            if (isOaBlocked) {
                 item {
-                    Text(
-                        text = "No hay actividades formativas asignadas en este momento.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "Objetivo de Aprendizaje Deshabilitado",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Este OA no se encuentra habilitado en este momento.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                    }
+                }
+            } else if (practiceQuestions.isEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "No hay actividades formativas asignadas en este momento.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                        if (selectedOa != null && generatedReport == null) {
+                            Button(
+                                onClick = {
+                                    viewModel.submitPracticeOa(
+                                        oaId = selectedOa?.id ?: "",
+                                        selectedAnswers = emptyMap(),
+                                        questions = emptyList(),
+                                        onComplete = { report ->
+                                            generatedReport = report
+                                            Toast.makeText(
+                                                context,
+                                                "Informe pedagógico generado y enviado al docente",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("COMPLETAR OA Y GENERAR INFORME")
+                            }
+                        }
+                    }
                 }
             } else {
                 items(practiceQuestions) { q ->
@@ -139,10 +193,61 @@ fun EstudianteActivityScreen(
                         onSubmitAnswer = {
                             isSubmittedMap[q.id] = true
                             val isCorrect = userAnswers[q.id] == q.correctAnswerIndex
-                            val msg = if (isCorrect) "¡Excelente! Respuesta Correcta. Progreso guardado." else "Respuesta incorrecta. ¡Vuelve a intentarlo!"
+                            val msg = if (isCorrect) "¡Excelente! Respuesta Correcta." else "Respuesta incorrecta."
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+
+                            val allSubmitted = practiceQuestions.all { isSubmittedMap[it.id] == true }
+                            if (allSubmitted && generatedReport == null) {
+                                viewModel.submitPracticeOa(
+                                    oaId = selectedOa?.id ?: q.oaId,
+                                    selectedAnswers = userAnswers.toMap(),
+                                    questions = practiceQuestions,
+                                    onComplete = { report ->
+                                        generatedReport = report
+                                        if (report != null) {
+                                            Toast.makeText(
+                                                context,
+                                                "OA completado (${report.scorePercentage}%). Informe enviado al docente.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
+                                )
+                            }
                         }
                     )
+                }
+            }
+
+            generatedReport?.let { report ->
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "¡Actividad del OA Completada!",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Se generó el informe pedagógico para ${report.studentFictionalName} (${report.oaCode} • ${report.scorePercentage}%) y fue enviado a tu docente.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = onBack,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("VOLVER AL CONTENIDO")
+                            }
+                        }
+                    }
                 }
             }
         }

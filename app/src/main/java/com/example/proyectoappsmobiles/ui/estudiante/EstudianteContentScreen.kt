@@ -3,6 +3,8 @@ package com.example.proyectoappsmobiles.ui.estudiante
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,11 +20,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.proyectoappsmobiles.data.local.entity.ContentEntity
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EstudianteContentScreen(
     viewModel: EstudianteViewModel,
@@ -54,8 +58,16 @@ fun EstudianteContentScreen(
     onBack: () -> Unit
 ) {
     val selectedSubject by viewModel.selectedSubject.collectAsState()
+    val oas by viewModel.oas.collectAsState()
+    val selectedOa by viewModel.selectedOa.collectAsState()
+    val teacherConfig by viewModel.teacherConfig.collectAsState()
     val contents by viewModel.contents.collectAsState()
+    val publishedTests by viewModel.publishedTests.collectAsState()
     val context = LocalContext.current
+
+    val isOaDisabled = selectedOa?.isEnabled == false
+    val isOaHiddenByTeacher = teacherConfig?.isAssignedToStudents == false
+    val isOaBlocked = isOaDisabled || isOaHiddenByTeacher
 
     Scaffold(
         topBar = {
@@ -68,7 +80,7 @@ fun EstudianteContentScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Sexto Básico • Mineduc",
+                            text = selectedOa?.let { "${it.code} • Sexto Básico" } ?: "Sexto Básico • Mineduc",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -119,22 +131,131 @@ fun EstudianteContentScreen(
                 }
             }
 
-            if (contents.isEmpty()) {
+            if (oas.size > 1) {
                 item {
-                    Text(
-                        text = "Aún no hay contenidos autorizados o publicados para esta unidad.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        oas.forEach { oa ->
+                            FilterChip(
+                                selected = selectedOa?.id == oa.id,
+                                onClick = { viewModel.selectOa(oa) },
+                                label = {
+                                    Text(if (oa.isEnabled) oa.code else "${oa.code} (Deshabilitado)")
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isOaBlocked) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (isOaDisabled) {
+                                        "Objetivo de Aprendizaje Deshabilitado"
+                                    } else {
+                                        "Objetivo de Aprendizaje Oculto"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = if (isOaDisabled) {
+                                    "Este objetivo (${selectedOa?.code ?: ""}) fue deshabilitado temporalmente por el docente o Jefatura UTP. No está disponible para estudiar ni rendir evaluaciones."
+                                } else {
+                                    "Este objetivo (${selectedOa?.code ?: ""}) aún no ha sido asignado para estudiantes por tu docente."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                    }
                 }
             } else {
-                items(contents) { content ->
-                    ContentItemCard(
-                        content = content,
-                        onPlayAudio = {
-                            Toast.makeText(context, "Reproduciendo audio explicativo...", Toast.LENGTH_SHORT).show()
+                if (contents.isEmpty()) {
+                    item {
+                        Text(
+                            text = "Aún no hay contenidos autorizados o publicados para esta unidad.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+                } else {
+                    items(contents) { content ->
+                        ContentItemCard(
+                            content = content,
+                            onPlayAudio = {
+                                Toast.makeText(context, "Reproduciendo audio explicativo...", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    }
+                }
+
+                if (publishedTests.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "Evaluaciones Publicadas por el Docente",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    items(publishedTests, key = { it.id }) { test ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = test.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (test.description.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = test.description,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Button(
+                                    onClick = {
+                                        viewModel.selectTest(test)
+                                        onNavigateToTest()
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(imageVector = Icons.Default.Quiz, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Rendir Evaluación")
+                                }
+                            }
                         }
-                    )
+                    }
                 }
             }
 
@@ -146,6 +267,7 @@ fun EstudianteContentScreen(
                 ) {
                     OutlinedButton(
                         onClick = onNavigateToActivities,
+                        enabled = !isOaBlocked,
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
@@ -154,14 +276,21 @@ fun EstudianteContentScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Assignment,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = if (!isOaBlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Práctica", color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = "Práctica",
+                            color = if (!isOaBlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        )
                     }
 
                     Button(
-                        onClick = onNavigateToTest,
+                        onClick = {
+                            viewModel.clearSelectedTest()
+                            onNavigateToTest()
+                        },
+                        enabled = !isOaBlocked,
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),

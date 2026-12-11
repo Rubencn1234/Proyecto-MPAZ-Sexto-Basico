@@ -5,6 +5,7 @@ import com.example.proyectoappsmobiles.data.model.ContentOrigin
 import com.example.proyectoappsmobiles.data.model.ContentStatus
 import com.example.proyectoappsmobiles.data.model.ReportStatus
 import com.example.proyectoappsmobiles.data.model.SubjectType
+import com.example.proyectoappsmobiles.data.model.TestApprovalStatus
 import com.example.proyectoappsmobiles.data.model.UserRole
 
 class Converters {
@@ -37,4 +38,10 @@ class Converters {
 
     @TypeConverter
     fun toSubjectType(value: String): SubjectType = enumValueOf(value)
+
+    @TypeConverter
+    fun fromTestApprovalStatus(value: TestApprovalStatus): String = value.name
+
+    @TypeConverter
+    fun toTestApprovalStatus(value: String): TestApprovalStatus = enumValueOf(value)
 }

@@ -56,9 +56,23 @@ fun EstudianteTestScreen(
     onBack: () -> Unit
 ) {
     val selectedSubject by viewModel.selectedSubject.collectAsState()
+    val selectedOa by viewModel.selectedOa.collectAsState()
+    val selectedTest by viewModel.selectedTest.collectAsState()
+    val allOaQuestions by viewModel.allOaQuestions.collectAsState()
     val finalQuestions by viewModel.finalQuestions.collectAsState()
     val teacherConfig by viewModel.teacherConfig.collectAsState()
     val progress by viewModel.progress.collectAsState()
+
+    val activeQuestions = remember(selectedTest?.id, allOaQuestions, finalQuestions) {
+        val currentTest = selectedTest
+        if (currentTest != null) {
+            val linked = allOaQuestions.filter { it.contentId == currentTest.id }
+            linked.ifEmpty { finalQuestions }
+        } else {
+            finalQuestions
+        }
+    }
+    val evaluationTitle = selectedTest?.title ?: "Evaluación Sumativa Final"
 
     val context = LocalContext.current
     val userAnswers = remember { mutableStateMapOf<String, Int>() }
@@ -66,6 +80,7 @@ fun EstudianteTestScreen(
 
     val attemptsUsed = progress?.attemptsUsed ?: 0
     val maxAttempts = teacherConfig?.maxAttemptsAllowed ?: 3
+    val isOaDisabled = selectedOa?.isEnabled == false || teacherConfig?.isAssignedToStudents == false
     val isLocked = attemptsUsed >= maxAttempts && !isEvaluated
 
     Scaffold(
@@ -73,7 +88,7 @@ fun EstudianteTestScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text(text = "Prueba Final del OA", fontWeight = FontWeight.Bold)
+                        Text(text = evaluationTitle, fontWeight = FontWeight.Bold)
                         Text(text = "${selectedSubject?.title ?: ""} • Intento ${minOf(attemptsUsed + 1, maxAttempts)} de $maxAttempts", style = MaterialTheme.typography.bodyMedium)
                     }
                 },
@@ -94,7 +109,41 @@ fun EstudianteTestScreen(
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            if (isLocked) {
+            if (isOaDisabled) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(64.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Objetivo de Aprendizaje Deshabilitado",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Este OA fue deshabilitado por tu docente o Jefatura UTP y no admite envíos en este momento.",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                            Text("VOLVER")
+                        }
+                    }
+                }
+            } else if (isLocked) {
                 // Locked Test Screen
                 TestLockedCard(
                     attemptsUsed = attemptsUsed,
@@ -118,21 +167,22 @@ fun EstudianteTestScreen(
                                     Icon(imageVector = Icons.Default.Quiz, contentDescription = null)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Evaluación Sumativa Final",
+                                        text = evaluationTitle,
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Responde todas las preguntas antes de enviar la prueba. Al finalizar verás tus respuestas correctas e incorrectas y se generará un informe para tu docente.",
+                                    text = selectedTest?.description?.takeIf { it.isNotBlank() }
+                                        ?: "Responde todas las preguntas antes de enviar la prueba. Al finalizar verás tus respuestas correctas e incorrectas y se generará un informe pedagógico para tu docente.",
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                             }
                         }
                     }
 
-                    items(finalQuestions) { q ->
+                    items(activeQuestions) { q ->
                         TestQuestionCard(
                             question = q,
                             selectedOption = userAnswers[q.id],
@@ -147,13 +197,19 @@ fun EstudianteTestScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         if (!isEvaluated) {
+                            val canSubmit = if (activeQuestions.isNotEmpty()) {
+                                userAnswers.size == activeQuestions.size
+                            } else {
+                                selectedOa != null
+                            }
                             Button(
                                 onClick = {
-                                    val oaId = finalQuestions.firstOrNull()?.oaId ?: ""
+                                    val oaId = selectedOa?.id ?: activeQuestions.firstOrNull()?.oaId ?: ""
                                     viewModel.submitFinalTest(
                                         oaId = oaId,
-                                        selectedAnswers = userAnswers,
-                                        questions = finalQuestions,
+                                        selectedAnswers = userAnswers.toMap(),
+                                        questions = activeQuestions,
+                                        evaluationTitle = selectedTest?.title ?: "Prueba Final",
                                         onComplete = { updatedProgress ->
                                             isEvaluated = true
                                             Toast.makeText(context, "Prueba enviada. Rendimiento: ${updatedProgress.bestScorePercentage}%", Toast.LENGTH_LONG).show()
@@ -163,11 +219,15 @@ fun EstudianteTestScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(56.dp),
-                                enabled = userAnswers.size == finalQuestions.size && finalQuestions.isNotEmpty(),
+                                enabled = canSubmit,
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Text(
-                                    text = "FINALIZAR Y ENVIAR PRUEBA",
+                                    text = if (activeQuestions.isNotEmpty()) {
+                                        "FINALIZAR Y ENVIAR PRUEBA"
+                                    } else {
+                                        "MARCAR EVALUACIÓN COMO REALIZADA"
+                                    },
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }

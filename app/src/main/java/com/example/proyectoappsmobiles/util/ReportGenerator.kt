@@ -18,15 +18,21 @@ object ReportGenerator {
         unit: UnitEntity,
         oa: OaEntity,
         correctCount: Int,
-        totalCount: Int
+        totalCount: Int,
+        evaluationTitle: String? = null
     ): PedagogicalReportEntity {
-        val scorePercentage = if (totalCount > 0) (correctCount * 100) / totalCount else 0
+        val safeTotal = totalCount.coerceAtLeast(0)
+        val safeCorrect = correctCount.coerceIn(0, safeTotal)
+        val scorePercentage = if (safeTotal > 0) (safeCorrect * 100) / safeTotal else 100
         val isMastered = scorePercentage >= 70
+        val contextLabel = evaluationTitle?.trim()?.takeIf { it.isNotEmpty() } ?: unit.title
 
-        val strengths = if (isMastered) {
-            "El estudiante demuestra un nivel satisfactorio de logro en el ${oa.code} (${oa.axis}). Comprende los conceptos clave de ${subject.title} y resuelve adecuadamente los ítems de evaluación."
+        val strengths = if (safeTotal == 0) {
+            "El estudiante completó la evaluación \"$contextLabel\" asociada al ${oa.code} (${oa.axis}) en ${subject.title}."
+        } else if (isMastered) {
+            "El estudiante demuestra un nivel satisfactorio de logro en \"$contextLabel\" (${oa.code} • ${oa.axis}). Comprende los conceptos clave de ${subject.title} y resuelve adecuadamente los ítems de evaluación."
         } else {
-            "El estudiante identifica parcialmente algunos elementos iniciales del ${oa.code} (${oa.axis}), mostrando disposición durante la ejecución de las actividades."
+            "El estudiante identifica parcialmente algunos elementos iniciales en \"$contextLabel\" (${oa.code} • ${oa.axis}), mostrando disposición durante la ejecución de las actividades."
         }
 
         val reinforcement = if (isMastered) {
@@ -37,19 +43,20 @@ object ReportGenerator {
 
         val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
         val formattedDate = dateFormat.format(Date())
+        val timestampSuffix = System.currentTimeMillis()
 
         return PedagogicalReportEntity(
-            id = "RPT_${student.id}_${oa.id}",
-            studentFictionalName = student.name,
-            courseName = student.courseName,
-            subjectTitle = subject.title,
-            unitTitle = unit.title,
-            oaCode = oa.code,
-            scorePercentage = scorePercentage,
-            correctCount = correctCount,
-            totalCount = totalCount,
-            strengthsSummary = strengths,
-            reinforcementSummary = reinforcement,
+            id = "RPT_${student.id}_${oa.id}_$timestampSuffix",
+            studentFictionalName = student.name.trim().ifEmpty { "Estudiante" }.take(100),
+            courseName = student.courseName.trim().ifEmpty { "6.º Básico A" }.take(80),
+            subjectTitle = subject.title.trim().ifEmpty { "Asignatura" }.take(120),
+            unitTitle = contextLabel.trim().ifEmpty { "Unidad de Estudio" }.take(200),
+            oaCode = oa.code.trim().ifEmpty { "OA" }.take(40),
+            scorePercentage = scorePercentage.coerceIn(0, 100),
+            correctCount = safeCorrect,
+            totalCount = safeTotal,
+            strengthsSummary = strengths.take(2000),
+            reinforcementSummary = reinforcement.take(2000),
             dateFormatted = formattedDate,
             teacherResponsible = "Pendiente de Asignación",
             status = ReportStatus.PENDIENTE_VALIDACION

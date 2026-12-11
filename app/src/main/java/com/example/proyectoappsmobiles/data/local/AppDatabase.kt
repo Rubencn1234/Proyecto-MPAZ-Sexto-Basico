@@ -19,6 +19,7 @@ import com.example.proyectoappsmobiles.data.local.entity.PedagogicalReportEntity
 import com.example.proyectoappsmobiles.data.local.entity.QuestionAttemptEntity
 import com.example.proyectoappsmobiles.data.local.entity.StudentProgressEntity
 import com.example.proyectoappsmobiles.data.local.entity.SubjectEntity
+import com.example.proyectoappsmobiles.data.local.entity.SubjectTestEntity
 import com.example.proyectoappsmobiles.data.local.entity.TeacherConfigEntity
 import com.example.proyectoappsmobiles.data.local.entity.UnitEntity
 import com.example.proyectoappsmobiles.data.local.entity.UserEntity
@@ -37,9 +38,10 @@ import kotlinx.coroutines.launch
         TeacherConfigEntity::class,
         StudentProgressEntity::class,
         QuestionAttemptEntity::class,
-        PedagogicalReportEntity::class
+        PedagogicalReportEntity::class,
+        SubjectTestEntity::class
     ],
-    version = 2,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
